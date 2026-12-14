@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liquid Glass — Apple Style</title>
+<style>
+  :root{
+    --radius: 26px;
+    --glass-border: rgba(255,255,255,.22);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, system-ui, sans-serif;
+    background:#05060c;
+    color:#fff;
+    overflow:hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ============ BACKDROP (latar yang akan dibiaskan kaca) ============ */
+  .scene{ position:fixed; inset:0; overflow:hidden; background:
+    radial-gradient(120% 120% at 70% 10%, #101433 0%, #05060c 60%); }
+  .blob{ position:absolute; border-radius:50%; filter:blur(70px); opacity:.85; will-change:transform; }
+  .b1{ width:55vmax; height:55vmax; left:-12vmax; top:-18vmax;
+       background:radial-gradient(circle at 35% 35%, #ff5f6d, #b5179e 45%, transparent 70%);
+       animation: drift1 22s ease-in-out infinite alternate; }
+  .b2{ width:48vmax; height:48vmax; right:-10vmax; top:8vmax;
+       background:radial-gradient(circle at 60% 40%, #00c2ff, #4361ee 50%, transparent 72%);
+       animation: drift2 26s ease-in-out infinite alternate; }
+  .b3{ width:60vmax; height:60vmax; left:15vmax; bottom:-28vmax;
+       background:radial-gradient(circle at 50% 50%, #06d6a0, #118ab2 45%, transparent 70%);
+       animation: drift3 30s ease-in-out infinite alternate; }
+  .b4{ width:34vmax; height:34vmax; right:18vmax; bottom:-8vmax;
+       background:radial-gradient(circle at 50% 50%, #ffd166, #ef476f 55%, transparent 75%);
+       animation: drift1 19s ease-in-out infinite alternate-reverse; }
+  @keyframes drift1{ from{ transform:translate(0,0) scale(1);} to{ transform:translate(9vmax,6vmax) scale(1.15);} }
+  @keyframes drift2{ from{ transform:translate(0,0) scale(1.05);} to{ transform:translate(-8vmax,10vmax) scale(.9);} }
+  @keyframes drift3{ from{ transform:translate(0,0) scale(.95);} to{ transform:translate(7vmax,-7vmax) scale(1.1);} }
+
+  .bigtext{
+    position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center;
+    gap:1vmin; pointer-events:none; user-select:none;
+  }
+  .bigtext span{
+    font-size:clamp(64px, 14vw, 210px); font-weight:800; letter-spacing:.02em; line-height:.95;
+    color:rgba(255,255,255,.92);
+    text-shadow:0 4px 60px rgba(0,0,0,.35);
+  }
+  .bigtext span:last-child{
+    color:transparent;
+    -webkit-text-stroke:2px rgba(255,255,255,.55);
+    text-shadow:none;
+  }
+
+  .stripes{
+    position:absolute; left:0; right:0; top:22%; height:120px; transform:rotate(-6deg);
+    background:repeating-linear-gradient(90deg,
+      #ff5f6d 0 26px, #ffb56b 26px 52px, #06d6a0 52px 78px, #00c2ff 78px 104px, #b5179e 104px 130px);
+    opacity:.9;
+  }
+  .stripes.s2{ top:auto; bottom:26%; transform:rotate(5deg); height:70px; opacity:.75; }
+
+  .rings{ position:absolute; right:6vw; top:16vh; width:300px; height:300px; opacity:.9; }
+  .rings div{ position:absolute; inset:0; border-radius:50%; border:14px solid; }
+  .rings div:nth-child(1){ border-color:#ff5f6d; transform:scale(1); }
+  .rings div:nth-child(2){ border-color:#ffd166; transform:scale(.72); }
+  .rings div:nth-child(3){ border-color:#06d6a0; transform:scale(.44); }
+  .rings div:nth-child(4){ border-color:#00c2ff; transform:scale(.18); }
+
+  /* ============ KACA ============ */
+  [data-glass]{
+    position:relative;
+    border-radius:var(--radius);
+    isolation:isolate;
+    box-shadow:
+      0 24px 60px -12px rgba(0,0,0,.55),
+      0 4px 14px rgba(0,0,0,.30);
+    will-change:transform, backdrop-filter;
+    cursor:grab;
+    touch-action:none;
+  }
+  [data-glass]:active{ cursor:grabbing; }
+
+  /* specular + rim light di atas lapisan refraksi */
+  [data-glass]::before{
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2;
+    background:
+      radial-gradient(130% 90% at var(--mx,25%) var(--my,10%),
+        rgba(255,255,255,.20), rgba(255,255,255,.05) 38%, transparent 62%),
+      linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.02) 30%, transparent 50%, rgba(255,255,255,.10) 92%);
+  }
+  [data-glass]::after{
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:3;
+    box-shadow:
+      inset 0 0 0 1px var(--glass-border),
+      inset 0 1.5px 1px -1px rgba(255,255,255,.65),
+      inset 0 -1.5px 1px -1px rgba(255,255,255,.35),
+      inset 2px 0 6px -4px rgba(255,255,255,.45),
+      inset -2px 0 6px -4px rgba(255,255,255,.35);
+  }
+
+  .stack{
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    padding:4vh 4vw 0; gap:3vh; pointer-events:none;
+  }
+  .stack > *{ pointer-events:auto; }
+
+  /* ---- Jendela utama ---- */
+  .window{
+    width:min(560px, 92vw);
+    padding:0;
+    align-self:flex-start;
+    overflow:hidden;
+  }
+  .titlebar{
+    display:flex; align-items:center; gap:8px;
+    padding:13px 16px;
+    border-bottom:1px solid rgba(255,255,255,.10);
+  }
+  .light{ width:12px; height:12px; border-radius:50%; }
+  .light.r{ background:#ff5f57; box-shadow:inset 0 0 2px rgba(0,0,0,.25); }
+  .light.y{ background:#febc2e; }
+  .light.g{ background:#28c840; }
+  .titlebar .t{ margin-left:10px; font-size:13px; font-weight:600; opacity:.85; letter-spacing:.02em; }
+  .window .body{ padding:22px 24px 26px; }
+  .window h1{ font-size:26px; font-weight:700; letter-spacing:-.01em; margin-bottom:8px; }
+  .window p{ font-size:14px; line-height:1.6; opacity:.88; max-width:46ch; }
+  .btnrow{ display:flex; gap:12px; margin-top:18px; flex-wrap:wrap; }
+
+  /* tombol kaca kecil di dalam kaca (tanpa filter ganda: cukup blur) */
+  .chip{
+    pointer-events:auto; cursor:pointer; border:0; font:inherit; font-size:13px; font-weight:600;
+    color:#fff; padding:10px 18px; border-radius:999px;
+    background:rgba(255,255,255,.10);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 1px 1px rgba(255,255,255,.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: background .2s, transform .15s;
+  }
+  .chip:hover{ background:rgba(255,255,255,.18); }
+  .chip:active{ transform:scale(.96); }
+  .chip.primary{ background:rgba(10,132,255,.35); box-shadow: inset 0 0 0 1px rgba(120,180,255,.5), inset 0 1px 1px rgba(255,255,255,.4); }
+  .chip.primary:hover{ background:rgba(10,132,255,.5); }
+
+  /* ---- Panel kontrol ---- */
+  .panel{
+    width:min(330px, 92vw);
+    align-self:flex-end;
+    padding:20px 22px 24px;
+  }
+  .panel h2{ font-size:15px; font-weight:700; margin-bottom:14px; letter-spacing:.02em; }
+  .ctrl{ margin-bottom:13px; }
+  .ctrl label{
+    display:flex; justify-content:space-between; font-size:12px; font-weight:600;
+    opacity:.9; margin-bottom:6px; letter-spacing:.02em;
+  }
+  .ctrl label output{ opacity:.6; font-variant-numeric:tabular-nums; }
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:22px; background:transparent; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px; border-radius:2px;
+    background:rgba(255,255,255,.25);
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.25);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:18px; height:18px; border-radius:50%; margin-top:-7px;
+    background:linear-gradient(180deg,#fff,#d9d9e3);
+    box-shadow:0 1px 4px rgba(0,0,0,.45), inset 0 0 0 .5px rgba(0,0,0,.06);
+  }
+  input[type=range]::-moz-range-track{ height:4px; border-radius:2px; background:rgba(255,255,255,.25); }
+  input[type=range]::-moz-range-thumb{ width:18px; height:18px; border:0; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.45); }
+  .toggle-row{ display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:600; margin-top:4px; }
+  .switch{ position:relative; width:40px; height:24px; }
+  .switch input{ position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .switch .knob{
+    position:absolute; inset:0; border-radius:999px; background:rgba(255,255,255,.22); transition:background .2s;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);
+  }
+  .switch .knob::after{
+    content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.4); transition:transform .2s;
+  }
+  .switch input:checked + .knob{ background:#34c759; }
+  .switch input:checked + .knob::after{ transform:translateX(16px); }
+
+  /* ---- Kartu mini ---- */
+  .mini{
+    width:210px; padding:18px; align-self:flex-start;
+    display:flex; align-items:center; gap:14px; margin-left:34vw;
+  }
+  .mini .avatar{
+    width:44px; height:44px; border-radius:14px; flex:none;
+    background:conic-gradient(from 200deg, #ff5f6d, #ffd166, #06d6a0, #00c2ff, #b5179e, #ff5f6d);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);
+  }
+  .mini b{ display:block; font-size:14px; }
+  .mini small{ font-size:12px; opacity:.7; }
+
+  /* ---- Dock ---- */
+  .dock{
+    position:fixed; left:50%; bottom:18px; transform:translateX(-50%);
+    display:flex; align-items:flex-end; gap:12px;
+    padding:10px 14px; border-radius:28px;
+  }
+  .dock .ic{
+    width:50px; height:50px; border-radius:14px; position:relative;
+    display:grid; place-items:center; cursor:pointer;
+    transition:transform .18s cubic-bezier(.2,.9,.3,1.4);
+    transform-origin:bottom center;
+    filter:drop-shadow(0 4px 8px rgba(0,0,0,.35));
+  }
+  .dock .ic:hover{ transform:translateY(-14px) scale(1.25); }
+  .dock .ic svg{ width:100%; height:100%; }
+  .dock .ic .tip{
+    position:absolute; bottom:calc(100% + 14px); left:50%; transform:translateX(-50%) scale(.8);
+    background:rgba(30,30,40,.85); padding:5px 11px; border-radius:8px;
+    font-size:12px; font-weight:600; white-space:nowrap; opacity:0; pointer-events:none;
+    transition:opacity .15s, transform .15s;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+  .dock .ic:hover .tip{ opacity:1; transform:translateX(-50%) scale(1); }
+  .dock .sep{ width:1px; align-self:stretch; background:rgba(255,255,255,.25); margin:6px 2px; }
+
+  .hint{
+    position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    font-size:12px; font-weight:600; letter-spacing:.04em; opacity:.55; pointer-events:none;
+  }
+  .fallback-note{
+    position:fixed; top:40px; left:50%; transform:translateX(-50%);
+    font-size:12px; background:rgba(0,0,0,.6); padding:8px 14px; border-radius:10px;
+    display:none; z-index:99;
+  }
+  body.no-svg-filter .fallback-note{ display:block; }
+  body.no-svg-filter [data-glass]{
+    backdrop-filter:blur(12px) saturate(1.3);
+    -webkit-backdrop-filter:blur(12px) saturate(1.3);
+    background:rgba(255,255,255,.08);
+  }
+
+  @media (max-width:640px){
+    .mini{ margin-left:0; }
+    .panel{ align-self:flex-start; }
+  }
+</style>
+</head>
+<body>
+
+  <svg id="glass-defs" width="0" height="0" style="position:fixed" aria-hidden="true"></svg>
+
+  <div class="scene">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+    <div class="stripes"></div>
+    <div class="stripes s2"></div>
+    <div class="rings"><div></div><div></div><div></div><div></div></div>
+    <div class="bigtext"><span>LIQUID</span><span>GLASS</span></div>
+  </div>
+
+  <div class="hint">SERET KACA • ARAHKAN KURSOR UNTUK REFLEKSI CAHAYA</div>
+  <div class="fallback-note">Browser ini tidak mendukung refraksi SVG — tampilan fallback blur saja. Coba Chrome / Edge.</div>
+
+  <div class="stack">
+
+    <section class="window" data-glass>
+      <div class="titlebar">
+        <span class="light r"></span><span class="light y"></span><span class="light g"></span>
+        <span class="t">Liquid Glass</span>
+      </div>
+      <div class="body">
+        <h1>Kaca sungguhan, bukan warna.</h1>
+        <p>Setiap panel membiaskan latar di belakangnya lewat peta lensa
+           (<code>feDisplacementMap</code>) yang dihitung per-piksel: tepi kaca
+           membiaskan seperti lensa konveks, lengkap dengan kompresi gambar di pinggir,
+           aberasi kromatik, dan blur internal. Coba seret ke atas tulisan &amp; garis warna.</p>
+        <div class="btnrow">
+          <button class="chip primary" data-noop>Default</button>
+          <button class="chip" data-noop>Thin</button>
+          <button class="chip" data-noop>Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="mini" data-glass>
+      <div class="avatar"></div>
+      <div>
+        <b>Apple-style Lensing</b>
+        <small>refraksi tepi asli, realtime</small>
+      </div>
+    </div>
+
+    <aside class="panel" data-glass>
+      <h2>Kontrol Lensa</h2>
+      <div class="ctrl">
+        <label>Refraksi (displacement) <output id="o-displace">64</output></label>
+        <input type="range" id="i-displace" min="0" max="150" step="1" value="64">
+      </div>
+      <div class="ctrl">
+        <label>Blur internal <output id="o-blur">3.0</output></label>
+        <input type="range" id="i-blur" min="0" max="12" step="0.5" value="3">
+      </div>
+      <div class="ctrl">
+        <label>Lebar lensa tepi <output id="o-lens">30</output></label>
+        <input type="range" id="i-lens" min="8" max="60" step="1" value="30">
+      </div>
+      <div class="ctrl">
+        <label>Radius sudut <output id="o-radius">26</output></label>
+        <input type="range" id="i-radius" min="8" max="48" step="1" value="26">
+      </div>
+      <div class="ctrl">
+        <label>Saturasi <output id="o-sat">1.15</output></label>
+        <input type="range" id="i-sat" min="1" max="2" step="0.05" value="1.15">
+      </div>
+      <div class="toggle-row">
+        <span>Aberasi kromatik</span>
+        <span class="switch">
+          <input type="checkbox" id="i-ca" checked>
+          <span class="knob"></span>
+        </span>
+      </div>
+    </aside>
+
+  </div>
+
+  <nav class="dock" data-glass>
+    <div class="ic" title="Finder">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="gF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#1e6ff2"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#gF)"/><path d="M32 4v56" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><path d="M18 26c2 4 8 4 10 0M38 26c2 4 8 4 10 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M20 44c4 5 20 5 24 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+      <span class="tip">Finder</span>
+    </div>
+    <div class="ic" title="Safari">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0a84ff"/></linearGradient></defs><circle cx="32" cy="32" r="28" fill="url(#gS)"/><circle cx="32" cy="32" r="22" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2"/><path d="M44 20 27 27l-7 17 17-7z" fill="#fff"/><path d="M44 20 27 27l7 7z" fill="#ff5150"/></svg>
+      <span class="tip">Safari</span>
+    </div>
+    <div class="ic" title="Photos">
+      <svg viewBox="0 0 64 64"><g transform="translate(32 32)"><ellipse rx="9" ry="20" fill="#ffcc00" transform="rotate(0)"/><ellipse rx="9" ry="20" fill="#ff9500" transform="rotate(45)" opacity=".9"/><ellipse rx="9" ry="20" fill="#ff3b30" transform="rotate(90)" opacity=".85"/><ellipse rx="9" ry="20" fill="#af52de" transform="rotate(135)" opacity=".85"/><ellipse rx="9" ry="20" fill="#0a84ff" transform="rotate(180)" opacity=".8"/><ellipse rx="9" ry="20" fill="#30d158" transform="rotate(225)" opacity=".8"/><ellipse rx="9" ry="20" fill="#5ac8fa" transform="rotate(270)" opacity=".75"/><ellipse rx="9" ry="20" fill="#ffd60a" transform="rotate(315)" opacity=".75"/></g></svg>
+      <span class="tip">Photos</span>
+    </div>
+    <div class="ic" title="Music">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="gM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fc5c7d"/><stop offset="1" stop-color="#e6214b"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#gM)"/><path d="M42 14v24a8 8 0 1 1-4-7V22l-12 3v19a8 8 0 1 1-4-7V20z" fill="#fff"/></svg>
+      <span class="tip">Music</span>
+    </div>
+    <div class="sep"></div>
+    <div class="ic" title="Pengaturan">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7c9d9"/><stop offset="1" stop-color="#8e90a6"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#gG)"/><path d="M32 18l2.4 4.6 5.1-.9 1 5 5 1-.9 5.1L49 32l-4.4 2.4.9 5.1-5 1-1 5-5.1-.9L32 49l-2.4-4.4-5.1.9-1-5-5-1 .9-5.1L15 32l4.4-2.4-.9-5.1 5-1 1-5 5.1.9z" fill="#f4f5f9"/><circle cx="32" cy="32" r="6" fill="url(#gG)"/></svg>
+      <span class="tip">Pengaturan</span>
+    </div>
+  </nav>
+
+<script>
+(() => {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const XLINK = 'http://www.w3.org/1999/xlink';
+  const defs = document.getElementById('glass-defs');
+  const state = { displace: 64, blur: 3, lens: 30, sat: 1.15, ca: 0.07, radius: 26 };
+  const entries = [];
+  const fe = (tag) => document.createElementNS(NS, tag);
+
+  const supportsSvgFilter =
+    CSS.supports('backdrop-filter', 'url(#x)') ||
+    CSS.supports('-webkit-backdrop-filter', 'url(#x)');
+  if (!supportsSvgFilter) document.body.classList.add('no-svg-filter');
+
+  function isoMatrix(ch) {
+    const m = [0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,1,0];
+    m[ch] = 1;
+    return m.join(' ');
+  }
+
+  /* ---------- PETA LENSA: SDF rounded-rect -> displacement map ---------- */
+  function genMap(w, h, radius, lens) {
+    w = Math.max(4, Math.round(w)); h = Math.max(4, Math.round(h));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const im = ctx.createImageData(w, h);
+    const d = im.data;
+    const bx = Math.max(0.01, w / 2 - radius), by = Math.max(0.01, h / 2 - radius);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const px = x - w / 2, py = y - h / 2;
+        const qx = Math.abs(px) - bx, qy = Math.abs(py) - by;
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const sd = Math.min(Math.max(qx, qy), 0) + Math.hypot(ox, oy) - radius;
+        const dist = -sd;
+        let nx = 0, ny = 0, m = 0;
+        if (dist > 0 && dist < lens) {
+          const ol = Math.hypot(ox, oy);
+          if (ol > 0.0001) { nx = ox / ol; ny = oy / ol; }
+          else { if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py); }
+          const t = dist / lens;
+          m = Math.pow(1 - t, 1.6);
+        }
+        const i = (y * w + x) * 4;
+        d[i]     = Math.round(128 + nx * m * 127);
+        d[i + 1] = Math.round(128 + ny * m * 127);
+        d[i + 2] = 128;
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    const c2 = document.createElement('canvas'); c2.width = w; c2.height = h;
+    const x2 = c2.getContext('2d');
+    x2.filter = 'blur(1.5px)';
+    x2.drawImage(c, 0, 0);
+    return c2.toDataURL();
+  }
+
+  /* ---------- FILTER per elemen ---------- */
+  function buildFilter(i) {
+    const f = fe('filter');
+    f.setAttribute('id', 'lgf-' + i);
+    f.setAttribute('x', '-35%'); f.setAttribute('y', '-35%');
+    f.setAttribute('width', '170%'); f.setAttribute('height', '170%');
+    f.setAttribute('primitiveUnits', 'userSpaceOnUse');
+    f.setAttribute('color-interpolation-filters', 'sRGB');
+
+    const img = fe('feImage');
+    img.setAttribute('x', '0'); img.setAttribute('y', '0');
+    img.setAttribute('result', 'map');
+    f.appendChild(img);
+
+    const mkDisp = (inRef, scale) => {
+      const dd = fe('feDisplacementMap');
+      dd.setAttribute('in', inRef);
+      dd.setAttribute('in2', 'map');
+      dd.setAttribute('xChannelSelector', 'R');
+      dd.setAttribute('yChannelSelector', 'G');
+      dd.setAttribute('scale', scale);
+      f.appendChild(dd);
+      return dd;
+    };
+
+    let dispR = null, dispB = null, disp = null;
+    if (state.ca > 0.001) {
+      [['r0', 0], ['g0', 1], ['b0', 2]].forEach(([res, ch]) => {
+        const iso = fe('feColorMatrix');
+        iso.setAttribute('in', 'SourceGraphic');
+        iso.setAttribute('values', isoMatrix(ch));
+        iso.setAttribute('result', res);
+        f.appendChild(iso);
+      });
+      dispR = mkDisp('r0', state.displace * (1 + state.ca)); dispR.setAttribute('result', 'dr');
+      disp  = mkDisp('g0', state.displace);                  disp.setAttribute('result', 'dg');
+      dispB = mkDisp('b0', state.displace * (1 - state.ca)); dispB.setAttribute('result', 'db');
+      const b1 = fe('feBlend');
+      b1.setAttribute('in', 'dr'); b1.setAttribute('in2', 'dg');
+      b1.setAttribute('mode', 'screen'); b1.setAttribute('result', 'rg');
+      f.appendChild(b1);
+      const b2 = fe('feBlend');
+      b2.setAttribute('in', 'rg'); b2.setAttribute('in2', 'db');
+      b2.setAttribute('mode', 'screen'); b2.setAttribute('result', 'disp');
+      f.appendChild(b2);
+    } else {
+      disp = mkDisp('SourceGraphic', state.displace);
+      disp.setAttribute('result', 'disp');
+    }
+
+    const blur = fe('feGaussianBlur');
+    blur.setAttribute('in', 'disp');
+    blur.setAttribute('stdDeviation', state.blur);
+    f.appendChild(blur);
+
+    const sat = fe('feColorMatrix');
+    sat.setAttribute('type', 'saturate');
+    sat.setAttribute('values', state.sat);
+    f.appendChild(sat);
+
+    defs.appendChild(f);
+    return { f, img, dispR, disp, dispB, blur, sat };
+  }
+
+  function layout(entry, force) {
+    const el = entry.el;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    if (!force && Math.abs(w - entry.w) < 2 && Math.abs(h - entry.h) < 2) return;
+    entry.w = w; entry.h = h;
+    const r = Math.min(state.radius, Math.min(w, h) / 2 - 1);
+    const lens = Math.min(state.lens, Math.min(w, h) / 2 - 2);
+    const url = genMap(w, h, Math.max(1, r), Math.max(2, lens));
+    entry.parts.img.setAttribute('width', w);
+    entry.parts.img.setAttribute('height', h);
+    entry.parts.img.setAttribute('href', url);
+    entry.parts.img.setAttributeNS(XLINK, 'xlink:href', url);
+  }
+
+  function applyScales() {
+    entries.forEach(e => {
+      e.parts.disp.setAttribute('scale', state.displace);
+      if (e.parts.dispR) e.parts.dispR.setAttribute('scale', state.displace * (1 + state.ca));
+      if (e.parts.dispB) e.parts.dispB.setAttribute('scale', state.displace * (1 - state.ca));
+    });
+  }
+
+  function applyCssRadius() {
+    document.documentElement.style.setProperty('--radius', state.radius + 'px');
+  }
+
+  function rebuildAll() {
+    while (defs.firstChild) defs.removeChild(defs.firstChild);
+    entries.forEach((e, i) => {
+      e.parts = buildFilter(i);
+      e.w = -1; e.h = -1;
+      e.el.style.backdropFilter = 'url(#lgf-' + i + ')';
+      layout(e, true);
+    });
+  }
+
+  /* ---------- INIT ---------- */
+  document.querySelectorAll('[data-glass]').forEach((el, i) => {
+    const entry = { el, parts: null, w: -1, h: -1 };
+    entries.push(entry);
+    if (supportsSvgFilter) {
+      entry.parts = buildFilter(i);
+      el.style.backdropFilter = 'url(#lgf-' + i + ')';
+      layout(entry, true);
+      if ('ResizeObserver' in window) {
+        let raf = 0;
+        new ResizeObserver(() => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => layout(entry, false));
+        }).observe(el);
+      }
+    }
+  });
+
+  /* ---------- KONTROL ---------- */
+  const bind = (id, outId, fn, fmt) => {
+    const inp = document.getElementById(id);
+    const out = document.getElementById(outId);
+    const upd = () => {
+      const v = parseFloat(inp.value);
+      out.textContent = fmt ? fmt(v) : v;
+      fn(v);
+    };
+    inp.addEventListener('input', upd);
+    upd();
+  };
+
+  bind('i-displace', 'o-displace', v => { state.displace = v; applyScales(); });
+  bind('i-blur', 'o-blur', v => {
+    state.blur = v;
+    entries.forEach(e => e.parts && e.parts.blur.setAttribute('stdDeviation', v));
+  }, v => v.toFixed(1));
+  bind('i-lens', 'o-lens', v => { state.lens = v; entries.forEach(e => layout(e, true)); });
+  bind('i-radius', 'o-radius', v => { state.radius = v; applyCssRadius(); entries.forEach(e => layout(e, true)); });
+  bind('i-sat', 'o-sat', v => {
+    state.sat = v;
+    entries.forEach(e => e.parts && e.parts.sat.setAttribute('values', v));
+  }, v => v.toFixed(2));
+  document.getElementById('i-ca').addEventListener('change', ev => {
+    state.ca = ev.target.checked ? 0.07 : 0;
+    if (supportsSvgFilter) rebuildAll();
+  });
+  applyCssRadius();
+
+  /* ---------- DRAG ---------- */
+  let drag = null;
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest('input, button, label, a, select, .ic')) return;
+    const el = e.target.closest('[data-glass]');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    drag = {
+      el,
+      ox: e.clientX - r.left, oy: e.clientY - r.top,
+      sx: parseFloat(el.dataset.tx || 0), sy: parseFloat(el.dataset.ty || 0),
+      px: e.clientX, py: e.clientY
+    };
+    el.setPointerCapture && document.body.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
+      const tx = drag.sx + dx, ty = drag.sy + dy;
+      drag.el.dataset.tx = tx; drag.el.dataset.ty = ty;
+      drag.el.style.transform = 'translate(' + tx + 'px,' + ty + 'px)';
+    }
+    const el = e.target.closest && e.target.closest('[data-glass]');
+    if (el) {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+      el.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+    }
+  });
+  document.addEventListener('pointerup', () => { drag = null; });
+
+  document.querySelectorAll('[data-noop]').forEach(b =>
+    b.addEventListener('click', e => e.stopPropagation()));
+})();
+</script>
+</body>
+</html>
